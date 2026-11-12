@@ -14,11 +14,12 @@ import com.google.android.material.textfield.TextInputEditText;
 import com.google.android.material.textfield.TextInputLayout;
 import java.util.Calendar;
 import java.util.Locale;
+import com.example.purtha_r_cs360_eventtrackingapp.service.EventService;
 
 // EditEventActivity allows users to add a new event or edit an existing one
 public class EditEventActivity extends AppCompatActivity {
     // Database helper for CRUD operations
-    private DatabaseHelper db;
+    private EventService eventService;
     // UI components for user input
     private TextInputEditText titleInput, notesInput, offsetInput;
     private SwitchMaterial smsSwitch;
@@ -37,7 +38,7 @@ public class EditEventActivity extends AppCompatActivity {
         setContentView(R.layout.activity_edit_event);
 
         // Initialize database helper
-        db = new DatabaseHelper(this);
+        eventService = new EventService(this);
 
         // Link UI components to their XML counterparts
         titleInput = findViewById(R.id.eventTitleInput);
@@ -112,7 +113,7 @@ public class EditEventActivity extends AppCompatActivity {
 
     // Loads existing event data from the database and populates the form fields
     private void loadEventData() {
-        Cursor cursor = db.getEvent(eventId);
+        Cursor cursor = eventService.getEvent(eventId);
         if (cursor != null && cursor.moveToFirst()) {
             // Retrieve column indices
             int titleIdx = cursor.getColumnIndex(DatabaseHelper.COL_TITLE);
@@ -177,39 +178,54 @@ public class EditEventActivity extends AppCompatActivity {
                 }
             }
 
-            // Perform database operation based on mode
-            if (eventId == -1) {
-                // ADD MODE: Insert new row
-                long result = db.insertEvent(title, selectedDate, selectedTime, notes, isSmsEnabled, offset);
-                if (result != -1) {
-                    Toast.makeText(this, R.string.event_added, Toast.LENGTH_SHORT).show();
-                    // Close activity and return to Home
-                    finish();
+            try {
+                // Perform database operation based on mode
+                if (eventId == -1) {
+                    // ADD MODE: Insert new row
+                    long result = eventService.createEvent(title, selectedDate, selectedTime, notes, isSmsEnabled, offset);
+                    if (result != -1) {
+                        Toast.makeText(this, R.string.event_added, Toast.LENGTH_SHORT).show();
+                        // Close activity and return to Home
+                        finish();
+                    }
+                    else {
+                        Toast.makeText(this, R.string.error_save_failed, Toast.LENGTH_SHORT).show();
+                    }
                 }
                 else {
-                    Toast.makeText(this, R.string.error_save_failed, Toast.LENGTH_SHORT).show();
+                    // EDIT MODE: Update existing row
+                    boolean success = eventService.updateEvent(eventId, title, selectedDate, selectedTime, notes, isSmsEnabled, offset);
+                    if (success) {
+                        Toast.makeText(this, R.string.event_updated, Toast.LENGTH_SHORT).show();
+                        // Close activity and return to Home
+                        finish();
+                    }
+                    else {
+                        Toast.makeText(this, R.string.error_update_failed, Toast.LENGTH_SHORT).show();
+                    }
                 }
             }
-            else {
-                // EDIT MODE: Update existing row
-                boolean success = db.updateEvent(eventId, title, selectedDate, selectedTime, notes, isSmsEnabled, offset);
-                if (success) {
-                    Toast.makeText(this, R.string.event_updated, Toast.LENGTH_SHORT).show();
-                    // Close activity and return to Home
-                    finish();
-                }
-                else {
-                    Toast.makeText(this, R.string.error_update_failed, Toast.LENGTH_SHORT).show();
-                }
+            catch (IllegalArgumentException e) {
+                Toast.makeText(this, e.getMessage(), Toast.LENGTH_SHORT).show();
             }
         }
     }
 
     // Deletes the currently selected event from the database
     private void deleteEvent() {
-        db.deleteEvent(eventId);
+        eventService.deleteEvent(eventId);
         Toast.makeText(this, R.string.event_deleted, Toast.LENGTH_SHORT).show();
         // Close activity and return to Home
         finish();
+    }
+
+    // Ensures the service releases the database helper when the activity is destroyed.
+    @Override
+    protected void onDestroy() {
+        if (eventService != null) {
+            eventService.close();
+        }
+
+        super.onDestroy();
     }
 }

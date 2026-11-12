@@ -8,10 +8,11 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.Toolbar;
 import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
+import com.example.purtha_r_cs360_eventtrackingapp.service.EventService;
 
 // Main dashboard of the application using a recycler view for displaying events
 public class HomeActivity extends AppCompatActivity {
-    private DatabaseHelper db;
+    private EventService eventService;
     private RecyclerView recyclerView;
     private Cursor currentCursor;
 
@@ -20,8 +21,8 @@ public class HomeActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_home);
 
-        // Initialize the database helper
-        db = new DatabaseHelper(this);
+        // Initialize the Event Service class
+        eventService = new EventService(this);
 
         // Set up the top toolbar and its menu click listener
         Toolbar toolbar = findViewById(R.id.topAppBar);
@@ -65,7 +66,7 @@ public class HomeActivity extends AppCompatActivity {
         }
         
         // Query the database for events in chronological order
-        currentCursor = db.getAllEventsChronological();
+        currentCursor = eventService.getAllEventsChronological();
         
         // Initialize the adapter with the new cursor and bind it to the RecyclerView
         EventAdapter adapter = new EventAdapter(this, currentCursor);
@@ -88,8 +89,8 @@ public class HomeActivity extends AppCompatActivity {
         if (currentCursor != null) {
             currentCursor.close();
         }
-        if (db != null) {
-            db.close();
+        if (eventService != null) {
+            eventService.close();
         }
     }
 }
