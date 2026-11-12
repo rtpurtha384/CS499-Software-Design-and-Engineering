@@ -1,0 +1,37 @@
+<resources>
+    <string name="app_name">Purtha_R_CS360_Event Tracking App</string>
+    <string name="event_tracker">Event Tracker</string>
+    <string name="username">Username</string>
+    <string name="password">Password</string>
+    <string name="login">Login</string>
+    <string name="create_account">Create Account</string>
+    <string name="add_edit_event">Add / Edit Event</string>
+    <string name="add_event_header">Add Event</string>
+    <string name="edit_event_header">Edit Event</string>
+    <string name="event_added">Event added</string>
+    <string name="event_updated">Event updated</string>
+    <string name="event_deleted">Event deleted</string>
+    <string name="error_save_failed">Error: Could not save event</string>
+    <string name="error_update_failed">Error: Could not update event</string>
+    <string name="event_title">Event Title</string>
+    <string name="location">Location</string>
+    <string name="select_date">Select Date</string>
+    <string name="select_time">Select Time</string>
+    <string name="save_event">Save Event</string>
+    <string name="delete_event">Delete Event</string>
+    <string name="date">Date</string>
+    <string name="time">Time</string>
+    <string name="sms_reminder">SMS Reminder</string>
+    <string name="my_events">My Events</string>
+    <string name="add_event">Add Event</string>
+    <string name="notifications_sms_permission"><![CDATA[Notifications & SMS Permission]]></string>
+    <string name="allow_sms_notifications_for_upcoming_events_and_reminders">Allow SMS notifications for upcoming events and reminders.</string>
+    <string name="allow_sms_notifications">Allow SMS Notifications</string>
+    <string name="deny">Deny</string>
+    <string name="status_not_granted">Status: Not Granted</string>
+    <string name="action_settings">Settings</string>
+    <string name="action_logout">Logout</string>
+    <string name="notes">Notes</string>
+    <string name="remind_me_via_sms">Remind me via SMS</string>
+    <string name="minutes_before_event">Minutes before event</string>
+</resources>
