@@ -5,18 +5,20 @@ import android.content.Context;
 import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
 import android.database.sqlite.SQLiteOpenHelper;
+import com.example.purtha_r_cs360_eventtrackingapp.security.PasswordHasher;
 
 // DatabaseHelper manages the SQLite database for the application
 public class DatabaseHelper extends SQLiteOpenHelper {
     // Database name and version
     private static final String DATABASE_NAME = "event_tracker.db";
-    private static final int DATABASE_VERSION = 2;
+    private static final int DATABASE_VERSION = 3;
 
     // Constants for the Users table
     public static final String TABLE_USERS = "users";
     public static final String COL_USER_ID = "id";
     public static final String COL_USERNAME = "username";
     public static final String COL_PASSWORD = "password";
+    public static final String COL_PASSWORD_HASH = "password_hash";
 
     // Constants for the Events table
     public static final String TABLE_EVENTS = "events";
@@ -39,8 +41,9 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         db.execSQL(
                 "CREATE TABLE " + TABLE_USERS + " (" +
                         COL_USER_ID + " INTEGER PRIMARY KEY AUTOINCREMENT," +
-                        COL_USERNAME + " TEXT UNIQUE," +
-                        COL_PASSWORD + " TEXT)"
+                        COL_USERNAME + " TEXT UNIQUE NOT NULL," +
+                        COL_PASSWORD + " TEXT," +
+                        COL_PASSWORD_HASH + " TEXT)"
         );
 
         // Create Events Table to store user-defined reminders
@@ -58,38 +61,149 @@ public class DatabaseHelper extends SQLiteOpenHelper {
 
     // Called when the database needs to be upgraded
     @Override
-    public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
-        // Simple upgrade policy: delete existing data and recreate tables
-        db.execSQL("DROP TABLE IF EXISTS " + TABLE_USERS);
-        db.execSQL("DROP TABLE IF EXISTS " + TABLE_EVENTS);
-        onCreate(db);
+    public void onUpgrade(
+            SQLiteDatabase db,
+            int oldVersion,
+            int newVersion) {
+
+        if (oldVersion < 3) {
+            db.execSQL(
+                    "ALTER TABLE " + TABLE_USERS +
+                            " ADD COLUMN " + COL_PASSWORD_HASH + " TEXT"
+            );
+        }
+
+        if (newVersion > 3) {
+            throw new IllegalStateException(
+                    "Unsupported database upgrade to version "
+                            + newVersion
+            );
+        }
     }
 
     /**
      *   USER AUTHENTICATION
      */
 
-    // Registers a new user in the database and returns true/false based on success
+    // Registers a new user in the database using the password hash
     public boolean registerUser(String username, String password) {
-        SQLiteDatabase db = this.getWritableDatabase();
+
+        if (username == null || username.trim().isEmpty()
+                || password == null || password.isEmpty()) {
+            return false;
+        }
+
+        String passwordHash = PasswordHasher.hashPassword(password);
+
+        SQLiteDatabase db = getWritableDatabase();
+
         ContentValues values = new ContentValues();
-        values.put(COL_USERNAME, username);
-        values.put(COL_PASSWORD, password);
-        return db.insert(TABLE_USERS, null, values) != -1;
+        values.put(COL_USERNAME, username.trim());
+        values.putNull(COL_PASSWORD);
+        values.put(COL_PASSWORD_HASH, passwordHash);
+
+        return db.insert(
+                TABLE_USERS,
+                null,
+                values
+        ) != -1;
     }
+
 
     // Validates user credentials against the database's user table
     public boolean validateLogin(String username, String password) {
-        SQLiteDatabase db = this.getReadableDatabase();
-        // Query to check if a user with the matching username and password exists
-        Cursor cursor = db.rawQuery(
-                "SELECT * FROM " + TABLE_USERS + " WHERE " + COL_USERNAME + "=? AND " + COL_PASSWORD + "=?",
-                new String[]{username, password}
-        );
-        boolean valid = cursor.getCount() > 0;
-        cursor.close();
-        return valid;
+
+        if (username == null || username.trim().isEmpty()
+                || password == null || password.isEmpty()) {
+            return false;
+        }
+
+        SQLiteDatabase db = getWritableDatabase();
+
+        db.beginTransaction();
+
+        try {
+            long userId;
+            String legacyPassword;
+            String storedHash;
+
+            try (Cursor cursor = db.query(
+                    TABLE_USERS,
+                    new String[]{
+                            COL_USER_ID,
+                            COL_PASSWORD,
+                            COL_PASSWORD_HASH
+                    },
+                    COL_USERNAME + "=?",
+                    new String[]{username.trim()},
+                    null,
+                    null,
+                    null,
+                    "1"
+            )) {
+
+                if (!cursor.moveToFirst()) {
+                    db.setTransactionSuccessful();
+                    return false;
+                }
+
+                userId = cursor.getLong(
+                        cursor.getColumnIndexOrThrow(COL_USER_ID)
+                );
+
+                legacyPassword = cursor.getString(
+                        cursor.getColumnIndexOrThrow(COL_PASSWORD)
+                );
+
+                storedHash = cursor.getString(
+                        cursor.getColumnIndexOrThrow(COL_PASSWORD_HASH)
+                );
+            }
+
+            // Modern account: verify the stored password hash.
+            if (storedHash != null && !storedHash.isEmpty()) {
+                boolean valid = PasswordHasher.verifyPassword(
+                        password, storedHash
+                );
+
+                db.setTransactionSuccessful();
+                return valid;
+            }
+
+            // Legacy account: verify its old plaintext password.
+            if (legacyPassword == null
+                    || !legacyPassword.equals(password)) {
+                db.setTransactionSuccessful();
+                return false;
+            }
+
+            // Successful legacy login: migrate to hashed storage.
+            String newHash = PasswordHasher.hashPassword(password);
+
+            ContentValues values = new ContentValues();
+            values.put(COL_PASSWORD_HASH, newHash);
+            values.putNull(COL_PASSWORD);
+
+            int updatedRows = db.update(
+                    TABLE_USERS,
+                    values,
+                    COL_USER_ID + "=? AND " +
+                            COL_PASSWORD_HASH + " IS NULL",
+                    new String[]{String.valueOf(userId)}
+            );
+
+            if (updatedRows != 1) {
+                return false;
+            }
+
+            db.setTransactionSuccessful();
+            return true;
+
+        } finally {
+            db.endTransaction();
+        }
     }
+
 
     /**
      *    EVENT CRUD OPERATIONS
