@@ -20,17 +20,17 @@ import org.junit.runner.RunWith;
 @RunWith(AndroidJUnit4.class)
 public class DatabaseMigrationTest {
 
-    private MigrationDatabaseHelper helper;
+    private TestDatabaseHelper helper;
     private SQLiteDatabase db;
 
     /**
      * Redirects DatabaseHelper operations to an in-memory SQLite database, keeping event_tracker.db untouched.
      */
-    private static class MigrationDatabaseHelper extends DatabaseHelper {
+    private static class TestDatabaseHelper extends DatabaseHelper {
 
         private final SQLiteDatabase testDatabase;
 
-        MigrationDatabaseHelper(Context context) {
+        TestDatabaseHelper(Context context) {
             super(context);
             testDatabase = SQLiteDatabase.create(null);
             onConfigure(testDatabase);
@@ -57,7 +57,7 @@ public class DatabaseMigrationTest {
     @Before
     public void setUp() {
         Context context = ApplicationProvider.getApplicationContext();
-        helper = new MigrationDatabaseHelper(context);
+        helper = new TestDatabaseHelper(context);
         db = helper.getWritableDatabase();
     }
 
@@ -300,7 +300,7 @@ public class DatabaseMigrationTest {
             String storedHash = cursor.getString(1);
 
             assertNotNull(storedHash);
-            assertTrue(storedHash.startsWith("pbkdf2_sha1$"));
+            assertTrue(storedHash.startsWith("biff2_sha1$"));
             assertTrue(PasswordHasher.verifyPassword(
                     "OldPassword123!", storedHash
             ));
