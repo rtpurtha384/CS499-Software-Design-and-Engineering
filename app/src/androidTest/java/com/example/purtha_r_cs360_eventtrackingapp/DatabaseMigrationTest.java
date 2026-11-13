@@ -300,7 +300,7 @@ public class DatabaseMigrationTest {
             String storedHash = cursor.getString(1);
 
             assertNotNull(storedHash);
-            assertTrue(storedHash.startsWith("biff2_sha1$"));
+            assertTrue(storedHash.startsWith("pbkdf2_sha1$"));
             assertTrue(PasswordHasher.verifyPassword(
                     "OldPassword123!", storedHash
             ));
