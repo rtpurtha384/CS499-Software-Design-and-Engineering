@@ -9,6 +9,7 @@ import androidx.appcompat.widget.Toolbar;
 import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 import com.example.purtha_r_cs360_eventtrackingapp.service.EventService;
+import com.example.purtha_r_cs360_eventtrackingapp.session.SessionManager;
 
 // Main dashboard of the application using a recycler view for displaying events
 public class HomeActivity extends AppCompatActivity {
@@ -19,6 +20,11 @@ public class HomeActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        if (!SessionManager.isLoggedIn()) {
+            startActivity(new Intent(this, LoginActivity.class));
+            finish();
+            return;
+        }
         setContentView(R.layout.activity_home);
 
         // Initialize the Event Service class
@@ -46,6 +52,7 @@ public class HomeActivity extends AppCompatActivity {
     private boolean onMenuItemClick(MenuItem item) {
         int itemId = item.getItemId();
         if (itemId == R.id.action_logout) {
+            SessionManager.logout();
             // Log out by returning to the Login screen and clearing the current task
             startActivity(new Intent(this, LoginActivity.class));
             finish();
@@ -79,8 +86,18 @@ public class HomeActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
-        loadEvents();
+
+        if (!SessionManager.isLoggedIn()) {
+            startActivity(new Intent(this, LoginActivity.class));
+            finish();
+            return;
+        }
+
+        if (eventService != null) {
+            loadEvents();
+        }
     }
+
 
     // Ensure all resources are properly released when the activity is destroyed
     @Override

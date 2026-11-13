@@ -15,6 +15,8 @@ import com.google.android.material.textfield.TextInputLayout;
 import java.util.Calendar;
 import java.util.Locale;
 import com.example.purtha_r_cs360_eventtrackingapp.service.EventService;
+import android.content.Intent;
+import com.example.purtha_r_cs360_eventtrackingapp.session.SessionManager;
 
 // EditEventActivity allows users to add a new event or edit an existing one
 public class EditEventActivity extends AppCompatActivity {
@@ -34,6 +36,12 @@ public class EditEventActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+
+        if (!SessionManager.isLoggedIn()) {
+            startActivity(new Intent(this, LoginActivity.class));
+            finish();
+            return;
+        }
         // Set the layout for this activity
         setContentView(R.layout.activity_edit_event);
 
@@ -65,6 +73,9 @@ public class EditEventActivity extends AppCompatActivity {
             // Edit Mode: Load existing event data
             eventId = getIntent().getIntExtra("EVENT_ID", -1);
             loadEventData();
+            if (isFinishing()) {
+                return;
+            }
             ((TextView) findViewById(R.id.header)).setText(R.string.edit_event_header);
             // Show the delete button only when editing
             if (deleteButton != null) deleteButton.setVisibility(View.VISIBLE);
@@ -112,42 +123,86 @@ public class EditEventActivity extends AppCompatActivity {
     }
 
     // Loads existing event data from the database and populates the form fields
-    private void loadEventData() {
-        Cursor cursor = eventService.getEvent(eventId);
-        if (cursor != null && cursor.moveToFirst()) {
-            // Retrieve column indices
-            int titleIdx = cursor.getColumnIndex(DatabaseHelper.COL_TITLE);
-            int dateIdx = cursor.getColumnIndex(DatabaseHelper.COL_DATE);
-            int timeIdx = cursor.getColumnIndex(DatabaseHelper.COL_TIME);
-            int notesIdx = cursor.getColumnIndex(DatabaseHelper.COL_NOTES);
-            int smsEnabledIdx = cursor.getColumnIndex(DatabaseHelper.COL_SMS_ENABLED);
-            int smsOffsetIdx = cursor.getColumnIndex(DatabaseHelper.COL_SMS_OFFSET);
 
-            // Populate text inputs
-            if (titleIdx != -1) titleInput.setText(cursor.getString(titleIdx));
-            if (dateIdx != -1) {
-                selectedDate = cursor.getString(dateIdx);
-                dateButton.setText(selectedDate);
+    private void loadEventData() {
+
+        Cursor cursor = eventService.getEvent(eventId);
+
+        if (cursor == null) {
+            Toast.makeText(
+                    this,
+                    "Event not found or access denied",
+                    Toast.LENGTH_SHORT
+            ).show();
+
+            finish();
+            return;
+        }
+
+        try {
+            if (!cursor.moveToFirst()) {
+                Toast.makeText(
+                        this,
+                        "Event not found or access denied",
+                        Toast.LENGTH_SHORT
+                ).show();
+
+                finish();
+                return;
             }
-            if (timeIdx != -1) {
-                selectedTime = cursor.getString(timeIdx);
-                timeButton.setText(selectedTime);
-            }
-            if (notesIdx != -1) notesInput.setText(cursor.getString(notesIdx));
-            
-            // Populate SMS settings
-            if (smsEnabledIdx != -1) {
-                boolean enabled = cursor.getInt(smsEnabledIdx) == 1;
-                smsSwitch.setChecked(enabled);
-                offsetLayout.setVisibility(enabled ? View.VISIBLE : View.GONE);
-            }
-            
-            if (smsOffsetIdx != -1) {
-                offsetInput.setText(String.valueOf(cursor.getInt(smsOffsetIdx)));
-            }
+
+            int titleIdx = cursor.getColumnIndexOrThrow(
+                    DatabaseHelper.COL_TITLE
+            );
+
+            int dateIdx = cursor.getColumnIndexOrThrow(
+                    DatabaseHelper.COL_DATE
+            );
+
+            int timeIdx = cursor.getColumnIndexOrThrow(
+                    DatabaseHelper.COL_TIME
+            );
+
+            int notesIdx = cursor.getColumnIndexOrThrow(
+                    DatabaseHelper.COL_NOTES
+            );
+
+            int smsEnabledIdx = cursor.getColumnIndexOrThrow(
+                    DatabaseHelper.COL_SMS_ENABLED
+            );
+
+            int smsOffsetIdx = cursor.getColumnIndexOrThrow(
+                    DatabaseHelper.COL_SMS_OFFSET
+            );
+
+            titleInput.setText(cursor.getString(titleIdx));
+
+            selectedDate = cursor.getString(dateIdx);
+            dateButton.setText(selectedDate);
+
+            selectedTime = cursor.getString(timeIdx);
+            timeButton.setText(selectedTime);
+
+            notesInput.setText(cursor.getString(notesIdx));
+
+            boolean smsEnabled =
+                    cursor.getInt(smsEnabledIdx) == 1;
+
+            smsSwitch.setChecked(smsEnabled);
+
+            offsetLayout.setVisibility(
+                    smsEnabled ? View.VISIBLE : View.GONE
+            );
+
+            offsetInput.setText(
+                    String.valueOf(cursor.getInt(smsOffsetIdx))
+            );
+
+        } finally {
             cursor.close();
         }
     }
+
 
     // Validates user input and saves the event to the database
     private void saveEvent() {
@@ -212,12 +267,29 @@ public class EditEventActivity extends AppCompatActivity {
     }
 
     // Deletes the currently selected event from the database
+
     private void deleteEvent() {
-        eventService.deleteEvent(eventId);
-        Toast.makeText(this, R.string.event_deleted, Toast.LENGTH_SHORT).show();
-        // Close activity and return to Home
-        finish();
+        boolean deleted = eventService.deleteEvent(eventId);
+
+        if (deleted) {
+            Toast.makeText(
+                    this,
+                    R.string.event_deleted,
+                    Toast.LENGTH_SHORT
+            ).show();
+
+            finish();
+        } else {
+            Toast.makeText(
+                    this,
+                    "Event not found or access denied",
+                    Toast.LENGTH_SHORT
+            ).show();
+
+            finish();
+        }
     }
+
 
     // Ensures the service releases the database helper when the activity is destroyed.
     @Override

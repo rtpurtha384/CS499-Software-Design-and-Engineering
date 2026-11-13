@@ -21,15 +21,17 @@ public class EventRepository {
         );
     }
 
-    public Cursor getEvent(int eventId) {
-        return databaseHelper.getEvent(eventId);
+
+    public Cursor getEvent(int eventId, long userId) {
+        return databaseHelper.getEvent(eventId, userId);
     }
 
-    public Cursor getAllEventsChronological() {
-        return databaseHelper.getAllEventsChronological();
+    public Cursor getAllEventsChronological(long userId) {
+        return databaseHelper.getAllEventsChronological(userId);
     }
 
     public long insertEvent(
+            long userId,
             String title,
             String date,
             String time,
@@ -38,12 +40,14 @@ public class EventRepository {
             int offset) {
 
         return databaseHelper.insertEvent(
-                title, date, time, notes, smsEnabled, offset
+                userId, title, date, time,
+                notes, smsEnabled, offset
         );
     }
 
     public boolean updateEvent(
             int eventId,
+            long userId,
             String title,
             String date,
             String time,
@@ -52,13 +56,13 @@ public class EventRepository {
             int offset) {
 
         return databaseHelper.updateEvent(
-                eventId, title, date, time,
-                notes, smsEnabled, offset
+                eventId, userId, title, date,
+                time, notes, smsEnabled, offset
         );
     }
 
-    public void deleteEvent(int eventId) {
-        databaseHelper.deleteEvent(eventId);
+    public boolean deleteEvent(int eventId, long userId) {
+        return databaseHelper.deleteEvent(eventId, userId);
     }
 
     public void close() {

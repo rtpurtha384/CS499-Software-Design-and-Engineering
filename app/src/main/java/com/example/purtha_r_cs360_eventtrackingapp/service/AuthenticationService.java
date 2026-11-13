@@ -37,6 +37,22 @@ public class AuthenticationService {
         );
     }
 
+    public long loginAndGetUserId(
+            String username,
+            String password) {
+
+        if (username == null || username.trim().isEmpty()
+                || password == null || password.isEmpty()) {
+            return -1;
+        }
+
+        if (!userRepository.validateLogin(username.trim(), password)) {
+            return -1;
+        }
+
+        return userRepository.getUserId(username.trim());
+    }
+
     private boolean areCredentialsValid(
             String username, String password) {
 

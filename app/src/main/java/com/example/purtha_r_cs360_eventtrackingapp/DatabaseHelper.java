@@ -11,7 +11,7 @@ import com.example.purtha_r_cs360_eventtrackingapp.security.PasswordHasher;
 public class DatabaseHelper extends SQLiteOpenHelper {
     // Database name and version
     private static final String DATABASE_NAME = "event_tracker.db";
-    private static final int DATABASE_VERSION = 3;
+    private static final int DATABASE_VERSION = 4;
 
     // Constants for the Users table
     public static final String TABLE_USERS = "users";
@@ -29,6 +29,7 @@ public class DatabaseHelper extends SQLiteOpenHelper {
     public static final String COL_NOTES = "notes";
     public static final String COL_SMS_ENABLED = "sms_enabled"; // 1 for true, 0 for false
     public static final String COL_SMS_OFFSET = "sms_offset"; // Minutes before the event
+    public static final String COL_EVENT_USER_ID = "user_id";
 
     public DatabaseHelper(Context context) {
         super(context, DATABASE_NAME, null, DATABASE_VERSION);
@@ -50,12 +51,15 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         db.execSQL(
                 "CREATE TABLE " + TABLE_EVENTS + " (" +
                         COL_EVENT_ID + " INTEGER PRIMARY KEY AUTOINCREMENT," +
+                        COL_EVENT_USER_ID + " INTEGER NOT NULL," +
                         COL_TITLE + " TEXT," +
                         COL_DATE + " TEXT," +
                         COL_TIME + " TEXT," +
                         COL_NOTES + " TEXT," +
                         COL_SMS_ENABLED + " INTEGER," +
-                        COL_SMS_OFFSET + " INTEGER)"
+                        COL_SMS_OFFSET + " INTEGER," +
+                        "FOREIGN KEY (" + COL_EVENT_USER_ID + ") REFERENCES " +
+                        TABLE_USERS + "(" + COL_USER_ID + "))"
         );
     }
 
@@ -66,6 +70,7 @@ public class DatabaseHelper extends SQLiteOpenHelper {
             int oldVersion,
             int newVersion) {
 
+        // Version 3 introduced salted password hashes.
         if (oldVersion < 3) {
             db.execSQL(
                     "ALTER TABLE " + TABLE_USERS +
@@ -73,12 +78,39 @@ public class DatabaseHelper extends SQLiteOpenHelper {
             );
         }
 
-        if (newVersion > 3) {
-            throw new IllegalStateException(
-                    "Unsupported database upgrade to version "
-                            + newVersion
+        // Version 4 introduces user-owned events.
+        if (oldVersion < 4) {
+
+            // The original shared events contain only test data.
+            db.execSQL("DROP TABLE IF EXISTS " + TABLE_EVENTS);
+
+            db.execSQL(
+                    "CREATE TABLE " + TABLE_EVENTS + " (" +
+                            COL_EVENT_ID + " INTEGER PRIMARY KEY AUTOINCREMENT," +
+                            COL_EVENT_USER_ID + " INTEGER NOT NULL," +
+                            COL_TITLE + " TEXT," +
+                            COL_DATE + " TEXT," +
+                            COL_TIME + " TEXT," +
+                            COL_NOTES + " TEXT," +
+                            COL_SMS_ENABLED + " INTEGER," +
+                            COL_SMS_OFFSET + " INTEGER," +
+                            "FOREIGN KEY (" + COL_EVENT_USER_ID +
+                            ") REFERENCES " + TABLE_USERS +
+                            "(" + COL_USER_ID + "))"
             );
         }
+
+        if (newVersion > 4) {
+            throw new IllegalStateException(
+                    "Unsupported database version: " + newVersion
+            );
+        }
+    }
+
+    @Override
+    public void onConfigure(SQLiteDatabase db) {
+        super.onConfigure(db);
+        db.setForeignKeyConstraintsEnabled(true);
     }
 
     /**
@@ -109,6 +141,29 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         ) != -1;
     }
 
+    public long getUserId(String username) {
+        if (username == null || username.trim().isEmpty()) {
+            return -1;
+        }
+
+        SQLiteDatabase db = getReadableDatabase();
+
+        try (Cursor cursor = db.query(
+                TABLE_USERS,
+                new String[]{COL_USER_ID},
+                COL_USERNAME + "=?",
+                new String[]{username.trim()},
+                null,
+                null,
+                null
+        )) {
+            if (cursor.moveToFirst()) {
+                return cursor.getLong(0);
+            }
+        }
+
+        return -1;
+    }
 
     // Validates user credentials against the database's user table
     public boolean validateLogin(String username, String password) {
@@ -210,50 +265,55 @@ public class DatabaseHelper extends SQLiteOpenHelper {
      */
 
     // Fetches a specific event by its unique ID
-    public Cursor getEvent(int eventId) {
-        SQLiteDatabase db = this.getReadableDatabase();
+    public Cursor getEvent(int eventId, long userId) {
+        SQLiteDatabase db = getReadableDatabase();
+
         return db.query(
                 TABLE_EVENTS,
                 null,
-                COL_EVENT_ID + "=?",
-                new String[]{String.valueOf(eventId)},
-                null,
-                null,
-                null
+                COL_EVENT_ID + "=? AND " + COL_EVENT_USER_ID + "=?",
+                new String[]{
+                        String.valueOf(eventId),
+                        String.valueOf(userId)
+                },
+                null, null, null
         );
     }
 
     // Returns a Cursor containing all events sorted chronologically by date and time
-    public Cursor getAllEventsChronological() {
-        SQLiteDatabase db = this.getReadableDatabase();
+    public Cursor getAllEventsChronological(long userId) {
+        SQLiteDatabase db = getReadableDatabase();
+
         return db.query(
                 TABLE_EVENTS,
                 null,
-                null,
-                null,
-                null,
-                null,
+                COL_EVENT_USER_ID + "=?",
+                new String[]{String.valueOf(userId)},
+                null, null,
                 COL_DATE + " ASC, " + COL_TIME + " ASC"
         );
     }
 
     // Inserts a new event into the database
-    public long insertEvent(String title, String date, String time, String notes, boolean sms, int offset) {
-        SQLiteDatabase db = this.getWritableDatabase();
+    public long insertEvent(long userId, String title, String date, String time, String notes, boolean sms, int offset) {
+        SQLiteDatabase db = getWritableDatabase();
+
         ContentValues values = new ContentValues();
+        values.put(COL_EVENT_USER_ID, userId);
         values.put(COL_TITLE, title);
         values.put(COL_DATE, date);
         values.put(COL_TIME, time);
         values.put(COL_NOTES, notes);
-        values.put(COL_SMS_ENABLED, sms ? 1 : 0); // Convert boolean to SQLite-compatible integer
+        values.put(COL_SMS_ENABLED, sms ? 1 : 0);
         values.put(COL_SMS_OFFSET, offset);
-        // Returns the row ID of the newly inserted row, or -1 if an error occurred
+
         return db.insert(TABLE_EVENTS, null, values);
     }
 
     // Updates an existing event with new information
-    public boolean updateEvent(int eventId, String title, String date, String time, String notes, boolean sms, int offset) {
-        SQLiteDatabase db = this.getWritableDatabase();
+    public boolean updateEvent(int eventId, long userId, String title, String date, String time, String notes, boolean sms, int offset) {
+        SQLiteDatabase db = getWritableDatabase();
+
         ContentValues values = new ContentValues();
         values.put(COL_TITLE, title);
         values.put(COL_DATE, date);
@@ -261,14 +321,29 @@ public class DatabaseHelper extends SQLiteOpenHelper {
         values.put(COL_NOTES, notes);
         values.put(COL_SMS_ENABLED, sms ? 1 : 0);
         values.put(COL_SMS_OFFSET, offset);
-        // Use the event_id as the primary key for the update
-        // Returns true if the row was successfully updated
-        return db.update(TABLE_EVENTS, values, COL_EVENT_ID + "=?", new String[]{String.valueOf(eventId)}) > 0;
+
+        return db.update(
+                TABLE_EVENTS,
+                values,
+                COL_EVENT_ID + "=? AND " + COL_EVENT_USER_ID + "=?",
+                new String[]{
+                        String.valueOf(eventId),
+                        String.valueOf(userId)
+                }
+        ) > 0;
     }
 
     // Removes an event from the database based on its ID
-    public void deleteEvent(int eventId) {
-        SQLiteDatabase db = this.getWritableDatabase();
-        db.delete(TABLE_EVENTS, COL_EVENT_ID + "=?", new String[]{String.valueOf(eventId)});
+    public boolean deleteEvent(int eventId, long userId) {
+        SQLiteDatabase db = getWritableDatabase();
+
+        return db.delete(
+                TABLE_EVENTS,
+                COL_EVENT_ID + "=? AND " + COL_EVENT_USER_ID + "=?",
+                new String[]{
+                        String.valueOf(eventId),
+                        String.valueOf(userId)
+                }
+        ) > 0;
     }
 }

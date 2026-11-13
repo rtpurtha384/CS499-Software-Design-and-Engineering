@@ -28,6 +28,10 @@ public class UserRepository {
         return databaseHelper.validateLogin(username, password);
     }
 
+    public long getUserId(String username) {
+        return databaseHelper.getUserId(username);
+    }
+
     public void close() {
         databaseHelper.close();
     }

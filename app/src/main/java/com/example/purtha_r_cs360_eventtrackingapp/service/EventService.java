@@ -5,11 +5,12 @@ import android.content.Context;
 import android.database.Cursor;
 
 import com.example.purtha_r_cs360_eventtrackingapp.repository.EventRepository;
+import com.example.purtha_r_cs360_eventtrackingapp.session.SessionManager;
 
 /**
  * Service layer for event management.
- * Validates event data and delegates database operations
- * to EventRepository.
+ * Validates event data and restricts database operations
+ * to the currently authenticated user.
  */
 public class EventService {
 
@@ -24,11 +25,16 @@ public class EventService {
             throw new IllegalArgumentException("Invalid event ID");
         }
 
-        return eventRepository.getEvent(eventId);
+        return eventRepository.getEvent(
+                eventId,
+                SessionManager.requireUserId()
+        );
     }
 
     public Cursor getAllEventsChronological() {
-        return eventRepository.getAllEventsChronological();
+        return eventRepository.getAllEventsChronological(
+                SessionManager.requireUserId()
+        );
     }
 
     public long createEvent(
@@ -42,6 +48,7 @@ public class EventService {
         validateEvent(title, date, time, offset);
 
         return eventRepository.insertEvent(
+                SessionManager.requireUserId(),
                 title.trim(),
                 date,
                 time,
@@ -68,6 +75,7 @@ public class EventService {
 
         return eventRepository.updateEvent(
                 eventId,
+                SessionManager.requireUserId(),
                 title.trim(),
                 date,
                 time,
@@ -77,12 +85,15 @@ public class EventService {
         );
     }
 
-    public void deleteEvent(int eventId) {
+    public boolean deleteEvent(int eventId) {
         if (eventId < 0) {
             throw new IllegalArgumentException("Invalid event ID");
         }
 
-        eventRepository.deleteEvent(eventId);
+        return eventRepository.deleteEvent(
+                eventId,
+                SessionManager.requireUserId()
+        );
     }
 
     private void validateEvent(

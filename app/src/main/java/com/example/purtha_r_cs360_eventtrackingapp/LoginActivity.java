@@ -9,11 +9,11 @@ import androidx.appcompat.app.AppCompatActivity;
 
 import com.example.purtha_r_cs360_eventtrackingapp.service.AuthenticationService;
 import com.google.android.material.textfield.TextInputEditText;
+import com.example.purtha_r_cs360_eventtrackingapp.session.SessionManager;
 
 /**
  * Handles user interactions for login and registration.
- * Authentication rules are delegated to AuthenticationService
- * instead of accessing DatabaseHelper directly.
+ * Authentication rules are delegated to AuthenticationService instead of accessing DatabaseHelper directly.
  */
 public class LoginActivity extends AppCompatActivity {
 
@@ -64,7 +64,9 @@ public class LoginActivity extends AppCompatActivity {
             return;
         }
 
-        if (authenticationService.login(username, password)) {
+        long userId = authenticationService.loginAndGetUserId(username, password);
+        if (userId > 0) {
+            SessionManager.login(userId);
             startActivity(new Intent(this, HomeActivity.class));
             finish();
         } else {
