@@ -1,4 +1,3 @@
-
 package com.example.purtha_r_cs360_eventtrackingapp.security;
 
 import android.util.Base64;
@@ -12,8 +11,7 @@ import javax.crypto.spec.PBEKeySpec;
 
 /**
  * Provides salted password hashing and verification.
- * PBKDF2WithHmacSHA1 is used for compatibility with
- * the application's minimum Android SDK version 24.
+ * PBKDF2WithHmacSHA1 is used for compatibility with the application's minimum Android SDK version 24.
  */
 public final class PasswordHasher {
 

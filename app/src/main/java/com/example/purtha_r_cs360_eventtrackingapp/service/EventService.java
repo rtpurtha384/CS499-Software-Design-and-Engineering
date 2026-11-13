@@ -25,10 +25,7 @@ public class EventService {
             throw new IllegalArgumentException("Invalid event ID");
         }
 
-        return eventRepository.getEvent(
-                eventId,
-                SessionManager.requireUserId()
-        );
+        return eventRepository.getEvent(eventId, SessionManager.requireUserId());
     }
 
     public Cursor getAllEventsChronological() {
@@ -37,15 +34,8 @@ public class EventService {
         );
     }
 
-    public long createEvent(
-            String title,
-            String date,
-            String time,
-            String notes,
-            boolean smsEnabled,
-            int offset) {
-
-        validateEvent(title, date, time, offset);
+    public long createEvent(String title, String date, String time, String notes, boolean smsEnabled, int offset) {
+        EventValidator.validateEvent(title, date, time, offset);
 
         return eventRepository.insertEvent(
                 SessionManager.requireUserId(),
@@ -71,7 +61,7 @@ public class EventService {
             throw new IllegalArgumentException("Invalid event ID");
         }
 
-        validateEvent(title, date, time, offset);
+        EventValidator.validateEvent(title, date, time, offset);
 
         return eventRepository.updateEvent(
                 eventId,
@@ -94,37 +84,6 @@ public class EventService {
                 eventId,
                 SessionManager.requireUserId()
         );
-    }
-
-    private void validateEvent(
-            String title,
-            String date,
-            String time,
-            int offset) {
-
-        if (title == null || title.trim().isEmpty()) {
-            throw new IllegalArgumentException(
-                    "Event title is required"
-            );
-        }
-
-        if (date == null || date.isEmpty()) {
-            throw new IllegalArgumentException(
-                    "Event date is required"
-            );
-        }
-
-        if (time == null || time.isEmpty()) {
-            throw new IllegalArgumentException(
-                    "Event time is required"
-            );
-        }
-
-        if (offset < 0) {
-            throw new IllegalArgumentException(
-                    "Reminder offset cannot be negative"
-            );
-        }
     }
 
     public void close() {
